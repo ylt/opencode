@@ -56,6 +56,14 @@ export namespace Session {
       projectID: z.string(),
       directory: z.string(),
       parentID: Identifier.schema("session").optional(),
+      sdkSessionID: z.string().optional(), // Claude SDK session ID for potential resume
+      sdkMessageMap: z.record(z.string(), z.string()).optional(), // Maps OpenCode message IDs to SDK message UUIDs for revert
+      sdkFork: z
+        .object({
+          fromSessionID: z.string(), // Parent SDK session ID to fork from
+          atMessageID: z.string().optional(), // SDK message UUID to fork at (optional)
+        })
+        .optional(), // Set when this session should fork from another SDK session
       summary: z
         .object({
           additions: z.number(),
@@ -168,6 +176,21 @@ export namespace Session {
         directory: Instance.directory,
         title,
       })
+
+      // If the original session has SDK session info, set up SDK fork
+      if (original.sdkSessionID) {
+        let sdkMessageAtFork: string | undefined
+        if (input.messageID && original.sdkMessageMap) {
+          // Find the SDK message UUID corresponding to the fork point
+          sdkMessageAtFork = original.sdkMessageMap[input.messageID]
+        }
+        await update(session.id, (draft) => {
+          draft.sdkFork = {
+            fromSessionID: original.sdkSessionID!,
+            atMessageID: sdkMessageAtFork,
+          }
+        })
+      }
       const msgs = await messages({ sessionID: input.sessionID })
       const idMap = new Map<string, string>()
 

@@ -528,6 +528,20 @@ export namespace Provider {
         },
       }
     },
+    "claude-code": async () => {
+      // Claude Agent SDK handles OAuth automatically - no API key check needed
+      // The SDK will use the logged-in Claude subscription
+      return {
+        autoload: true,
+        options: {
+          backendType: "claude-agent-sdk",
+        },
+        async getModel(sdk: any, modelID: string) {
+          // Use Anthropic SDK for model resolution
+          return sdk.languageModel(modelID)
+        },
+      }
+    },
   }
 
   export const Model = z
@@ -730,6 +744,21 @@ export namespace Provider {
         models: mapValues(githubCopilot.models, (model) => ({
           ...model,
           providerID: "github-copilot-enterprise",
+        })),
+      }
+    }
+
+    // Add Claude Code provider that inherits from Anthropic
+    if (database["anthropic"]) {
+      const anthropic = database["anthropic"]
+      database["claude-code"] = {
+        ...anthropic,
+        id: "claude-code",
+        name: "Claude Code (SDK)",
+        source: "custom",
+        models: mapValues(anthropic.models, (model) => ({
+          ...model,
+          providerID: "claude-code",
         })),
       }
     }
